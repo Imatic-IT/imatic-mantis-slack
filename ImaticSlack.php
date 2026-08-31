@@ -695,7 +695,7 @@ class ImaticSlackPlugin extends MantisPlugin
                             ) . ':' . "\n" . $bugText;
 
                         if ($webhook) {
-                            $this->notify($msg, $webhook, plugin_get()->get_attachment($bug));
+                            $this->notify($msg, $webhook, plugin_get()->get_channel($project), plugin_get()->get_attachment($bug));
                         }
                     }
                 }
