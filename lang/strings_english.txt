@@ -82,4 +82,4 @@ $s_plugin_ImaticSlack_imatic_delete = 'Delete';
 $s_plugin_ImaticSlack_imatic_no_assigned = 'No assigned';
 
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_button = 'Send along with Slack notification';
-$s_plugin_ImaticSlack_imatic_bug_reminder_page_message = 'User %s has sent you a reminder for issue: <%s|%s>.';
+$s_plugin_ImaticSlack_imatic_bug_reminder_page_message = '[%s] User %s has sent you a reminder for issue: <%s|%s>.';

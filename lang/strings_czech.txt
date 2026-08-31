@@ -66,6 +66,6 @@ $s_plugin_ImaticSlack_imatic_no_assigned = 'Žádné přiřzadené';
 
 
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_button = 'Odeslat spolu se slack notifikací';
-$s_plugin_ImaticSlack_imatic_bug_reminder_page_message = 'Uživatel %s Vám poslal upozornění k issue: <%s|%s>.';
+$s_plugin_ImaticSlack_imatic_bug_reminder_page_message = '[%s] Uživatel %s Vám poslal upozornění k issue: <%s|%s>.';
 
 
