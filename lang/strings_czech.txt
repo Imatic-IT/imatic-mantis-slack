@@ -68,4 +68,13 @@ $s_plugin_ImaticSlack_imatic_no_assigned = 'Žádné přiřzadené';
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_button = 'Odeslat spolu se slack notifikací';
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_message = '[%s] Uživatel %s Vám poslal upozornění k issue: <%s|%s>.';
 
-
+$s_plugin_ImaticSlack_imatic_bugnote_button = 'Slack upozornění';
+$s_plugin_ImaticSlack_imatic_bugnote_reminder = '[%s] %s – Uživatel %s Vám poslal upozornění k poznámce v issue: <%s|%s>.';
+$s_plugin_ImaticSlack_imatic_bugnote_dialog_title = 'Poslat poznámku jako Slack upozornění';
+$s_plugin_ImaticSlack_imatic_bugnote_dialog_hint = 'Vybraným uživatelům přijde do Slacku text této poznámky. E-mail se neposílá a v issue se nic nezmění.';
+$s_plugin_ImaticSlack_imatic_bugnote_no_candidates = 'Nikdo z uživatelů, kteří poznámku vidí, nemá přiřazený Slack kanál.';
+$s_plugin_ImaticSlack_imatic_bugnote_without_channel = 'Bez Slack kanálu (nelze poslat):';
+$s_plugin_ImaticSlack_imatic_bugnote_send = 'Odeslat do Slacku';
+$s_plugin_ImaticSlack_imatic_bugnote_sent = 'Odesláno:';
+$s_plugin_ImaticSlack_imatic_bugnote_failed = 'Nepodařilo se odeslat:';
+$s_plugin_ImaticSlack_imatic_bugnote_error = 'Upozornění se nepodařilo odeslat.';

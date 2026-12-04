@@ -45,3 +45,13 @@ The Imatic changes is a tool that enables users to create and assign channels.
   - The plugin provides an overview of existing channels, including their names and URLs. This list allows users to manage and modify channels as needed.
 - Channel Assignment:
   - Users can assign channels to specific users based on their usernames. Each user can be assigned only one channel.
+### Slack upozornění z poznámky
+U každé poznámky v detailu issue je (vedle Upravit / Smazat) tlačítko **Slack upozornění**. Otevře dialog s výběrem příjemců a po potvrzení jim pošle do Slacku text poznámky s odkazem přímo na ni.
+
+- Posílá se **jen do Slacku**: žádný e-mail, žádná nová poznámka, žádný zápis do historie issue.
+- Nabízejí se uživatelé s přiřazeným Slack kanálem, kteří poznámku smějí vidět. Vybrat lze více lidí najednou.
+- Předvybraní jsou příjemci upomínky (pokud poznámka vznikla přes „Odeslat upozornění“), jinak uživatelé @zmínění v textu, jinak řešitel issue.
+- Tlačítko vidí ten, kdo smí v issue posílat upomínky (`bug_reminder_threshold`).
+- Uživatelé se stejným webhookem dostanou jednu společnou zprávu. Selhání u jednoho příjemce nepřeruší odeslání ostatním; dialog vypíše, komu se odeslat nepodařilo.
+
+Obsluhuje to stránka `pages/bugnote_slack.php` (GET vrací příjemce a token, POST odesílá).

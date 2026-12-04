@@ -22,6 +22,8 @@ require 'core/functions.php';
 
 class ImaticSlackPlugin extends MantisPlugin
 {
+    const BUGNOTE_FORM = 'plugin_ImaticSlack_bugnote_slack';
+
     var $skip = false;
 
     function register()
@@ -29,7 +31,7 @@ class ImaticSlackPlugin extends MantisPlugin
         $this->name = plugin_lang_get('title');
         $this->description = plugin_lang_get('description');
         $this->page = 'config_page';
-        $this->version = '2.1.4';
+        $this->version = '2.2.0';
         $this->requires = array(
             'MantisCore' => '2.0.0',
         );
@@ -99,6 +101,7 @@ class ImaticSlackPlugin extends MantisPlugin
             'EVENT_BUGNOTE_DELETED' => 'bugnote_deleted',
             'EVENT_BUGNOTE_ADD_FORM' => 'bugnote_add_form',
             'EVENT_VIEW_BUG_DETAILS' => 'bug_view_details',
+            'EVENT_VIEW_BUGNOTE' => 'bugnote_view',
             'EVENT_LAYOUT_BODY_END' => 'layout_body_end_hook',
             'EVENT_CORE_READY' => 'event_core_ready',
         );
@@ -437,6 +440,25 @@ class ImaticSlackPlugin extends MantisPlugin
         if (empty($channel)) return;
         if (empty($webhook)) return;
 
+        $error = '';
+        $result = $this->post_message($msg, $webhook, $channel, $attachment, $error);
+        if ($result !== 'ok') {
+            trigger_error($error, E_USER_WARNING);
+            plugin_error('ERROR_CURL', E_USER_ERROR);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Posts one message to a Slack webhook. Unlike notify() it never raises
+     * a Mantis error, so a caller sending to several recipients can go on
+     * after one of them fails.
+     *
+     * @return string|bool Slack's response body ('ok' on success), false if the request failed
+     */
+    function post_message($msg, $webhook, $channel, $attachment = FALSE, &$error = '')
+    {
         $ch = curl_init();
         // @see https://my.slack.com/services/new/incoming-webhook
         // remove istance and token and add plugin_Slack_url config , see configurations with url above
@@ -468,8 +490,7 @@ class ImaticSlackPlugin extends MantisPlugin
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         $result = curl_exec($ch);
         if ($result !== 'ok') {
-            trigger_error(curl_errno($ch) . ': ' . curl_error($ch), E_USER_WARNING);
-            plugin_error('ERROR_CURL', E_USER_ERROR);
+            $error = curl_errno($ch) . ': ' . curl_error($ch);
         }
         curl_close($ch);
 
@@ -560,6 +581,146 @@ class ImaticSlackPlugin extends MantisPlugin
         }
     }
 
+    /**
+     * Whether the current user may send a Slack notification about a note:
+     * they must see the note and be allowed to send reminders on its issue.
+     */
+    public function canNotifyBugnote($bugnote_id)
+    {
+        $bug_id = bugnote_get_field($bugnote_id, 'bug_id');
+
+        return access_has_bugnote_level(config_get('view_bug_threshold'), $bugnote_id)
+            && access_has_bug_level(config_get('bug_reminder_threshold'), $bug_id);
+    }
+
+    /**
+     * Renders the per-note "Slack notification" button. The event fires
+     * between table rows, so the button is emitted in a hidden row of its
+     * own and the script moves it next to the note's Edit / Delete buttons.
+     */
+    function bugnote_view($event, $bug_id, $bugnote_id, $private)
+    {
+        static $allowed = array();
+        if (!isset($allowed[$bug_id])) {
+            $allowed[$bug_id] = access_has_bug_level(config_get('bug_reminder_threshold'), $bug_id);
+        }
+        if (!$allowed[$bug_id]) return;
+
+        echo '<tr class="imatic-slack-note-source hidden"><td colspan="2">'
+            . '<a href="#" class="btn btn-primary btn-white btn-round btn-xs imatic-slack-note-btn" data-bugnote-id="' . (int)$bugnote_id . '">'
+            . '<img class="imatic-slack-note-icon" src="' . plugin_file('slack-icon.png') . '" alt=""> '
+            . plugin_lang_get('imatic_bugnote_button')
+            . '</a></td></tr>';
+    }
+
+    /**
+     * Users a note can be sent to: everyone with an assigned Slack channel
+     * who is enabled and allowed to see the note.
+     *
+     * @return array user id => display name, sorted by name
+     */
+    public function getBugnoteRecipientCandidates($bugnote_id)
+    {
+        $bug_id = bugnote_get_field($bugnote_id, 'bug_id');
+        $project_id = bug_get_field($bug_id, 'project_id');
+
+        $candidates = array();
+        foreach ($this->getAllUsersWithAssignedChannel() as $user_id) {
+            if (isset($candidates[$user_id])) continue;
+            if (!user_exists($user_id) || !user_is_enabled($user_id)) continue;
+
+            $threshold = config_get('view_bug_threshold', null, $user_id, $project_id);
+            if (!access_has_bugnote_level($threshold, $bugnote_id, $user_id)) continue;
+
+            $candidates[$user_id] = user_get_name($user_id);
+        }
+        uasort($candidates, 'strcasecmp');
+
+        return $candidates;
+    }
+
+    /**
+     * Who the note is most likely meant for, in this order: recipients of
+     * the reminder (if the note is one), else users @mentioned in its text,
+     * else the handler of the issue.
+     *
+     * @return int[] user ids
+     */
+    public function getBugnoteSuggestedRecipients($bugnote_id)
+    {
+        $bugnote = bugnote_get($bugnote_id);
+        $ids = array();
+
+        if ($bugnote->note_type == REMINDER) {
+            $ids = array_filter(explode('|', trim((string)$bugnote->note_attr, '|')), 'strlen');
+        }
+        if (empty($ids)) {
+            $ids = array_values(mention_get_users(bugnote_get_text($bugnote_id)));
+        }
+        if (empty($ids)) {
+            $handler_id = (int)bug_get_field($bugnote->bug_id, 'handler_id');
+            if ($handler_id) $ids = array($handler_id);
+        }
+
+        return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /**
+     * Sends the text of a note to the Slack channels of the given users.
+     * Nothing else happens: no e-mail, no new note, no history entry.
+     * Users sharing one webhook get a single message mentioning all of them.
+     *
+     * @param int[] $user_ids
+     * @return array ['sent' => string[], 'failed' => string[]] display names
+     */
+    public function sendBugnoteToSlack($bugnote_id, array $user_ids)
+    {
+        $bugnote = bugnote_get($bugnote_id);
+        $bug = bug_get($bugnote->bug_id);
+        $project = project_get_name($bug->project_id);
+        $channel = $this->get_channel($project);
+        $url = string_get_bugnote_view_url_with_fqdn($bug->id, $bugnote_id);
+        $summary = $this->format_summary($bug);
+        $sender = user_get_name(auth_get_current_user_id());
+
+        $note = str_replace(array('&', '<', '>'), array('&amp;', '&lt;', '&gt;'), bugnote_get_text($bugnote_id));
+        $attachment = $this->get_text_attachment($this->bbcode_to_slack($note));
+
+        $result = array('sent' => array(), 'failed' => array());
+
+        $groups = array();
+        foreach ($user_ids as $user_id) {
+            $webhook = $this->getChannelUrlByReporterId($user_id);
+            if (!$webhook) {
+                $result['failed'][] = user_get_name($user_id);
+                continue;
+            }
+            $groups[trim($webhook)][] = $user_id;
+        }
+
+        foreach ($groups as $webhook => $group) {
+            $msg = sprintf(
+                plugin_lang_get('imatic_bugnote_reminder'),
+                $project,
+                implode(' ', array_map(array($this, 'get_user_name'), $group)),
+                $sender,
+                $url,
+                $summary
+            );
+
+            $error = '';
+            $ok = $this->post_message($msg, $webhook, $channel, $attachment, $error) === 'ok';
+            if (!$ok) {
+                error_log('ImaticSlack: note ' . (int)$bugnote_id . ' not delivered to ' . implode(', ', array_map('user_get_name', $group)) . ' (' . $error . ')');
+            }
+            foreach ($group as $user_id) {
+                $result[$ok ? 'sent' : 'failed'][] = user_get_name($user_id);
+            }
+        }
+
+        return $result;
+    }
+
     public function layout_body_end_hook($p_event)
     {
 
@@ -572,6 +733,21 @@ class ImaticSlackPlugin extends MantisPlugin
             'imatic_button_reminder_settings' => plugin_config_get('imatic_button_reminder_settings'),
             'imatic_users_with_assigned_channels' => $this->getAllUsersWithAssignedChannel(),
             'imatic_text_after_recipient_if_has_channel' => plugin_config_get('imatic_text_after_recipient_if_has_channel'),
+            'bugnote' => [
+                'url' => plugin_page('bugnote_slack', true),
+                'tokenName' => self::BUGNOTE_FORM . '_token',
+                'lang' => [
+                    'title' => plugin_lang_get('imatic_bugnote_dialog_title'),
+                    'hint' => plugin_lang_get('imatic_bugnote_dialog_hint'),
+                    'noCandidates' => plugin_lang_get('imatic_bugnote_no_candidates'),
+                    'withoutChannel' => plugin_lang_get('imatic_bugnote_without_channel'),
+                    'send' => plugin_lang_get('imatic_bugnote_send'),
+                    'cancel' => lang_get('cancel'),
+                    'sent' => plugin_lang_get('imatic_bugnote_sent'),
+                    'failed' => plugin_lang_get('imatic_bugnote_failed'),
+                    'error' => plugin_lang_get('imatic_bugnote_error'),
+                ],
+            ],
         ]));
 
 

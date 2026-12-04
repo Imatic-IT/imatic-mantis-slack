@@ -11,3 +11,16 @@
     background-color: #761c19 ;
     padding: 10px;
 }
+
+/* Slack notification button next to a note's Edit / Delete buttons */
+.imatic-slack-note-icon {
+    height: 12px;
+    width: auto;
+    vertical-align: text-bottom;
+}
+
+.imatic-slack-recipients {
+    max-height: 50vh;
+    overflow-y: auto;
+    margin-bottom: 10px;
+}

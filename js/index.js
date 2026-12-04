@@ -121,6 +121,158 @@ $(document).ready(function () {
     })
 
 
+    // Slack notification with the text of a single note
+    //
+    // The plugin renders each button in a hidden table row of its own (the
+    // core event fires between rows); move it next to the note's Edit /
+    // Delete buttons and drop the helper row.
+    $('.imatic-slack-note-btn').each(function () {
+        const button = $(this);
+        const sourceRow = button.closest('tr');
+        const actions = $('#c' + button.data('bugnoteId')).find('.btn-group').first();
+
+        if (actions.length) {
+            actions.append($('<div class="pull-left">').append(button));
+        }
+        sourceRow.remove();
+    });
+
+    $(document).on('click', '.imatic-slack-note-btn', function (event) {
+        event.preventDefault();
+        openBugnoteDialog($(this).data('bugnoteId'));
+    });
+
+    function openBugnoteDialog(bugnoteId) {
+        const config = settings.bugnote;
+        const lang = config.lang;
+
+        $.ajax({
+            url: config.url,
+            method: 'GET',
+            dataType: 'json',
+            data: {bugnote_id: bugnoteId}
+        }).done(function (data) {
+            showBugnoteDialog(bugnoteId, data);
+        }).fail(function () {
+            window.alert(lang.error);
+        });
+    }
+
+    function showBugnoteDialog(bugnoteId, data) {
+        const config = settings.bugnote;
+        const lang = config.lang;
+
+        $('#imaticSlackNoteModal').remove();
+
+        const list = $('<div class="imatic-slack-recipients">');
+        data.recipients.forEach(function (recipient) {
+            const checkbox = $('<input type="checkbox" class="ace">')
+                .val(recipient.id)
+                .prop('checked', recipient.selected);
+
+            list.append(
+                $('<div class="checkbox">').append(
+                    $('<label>').append(
+                        checkbox,
+                        $('<span class="lbl">').text(' ' + recipient.name)
+                    )
+                )
+            );
+        });
+
+        const body = $('<div class="modal-body">').append($('<p>').text(lang.hint));
+        if (data.recipients.length) {
+            body.append(list);
+        } else {
+            body.append($('<p class="text-warning">').text(lang.noCandidates));
+        }
+        if (data.withoutChannel.length) {
+            body.append($('<p class="small lighter imatic-slack-without-channel">')
+                .text(lang.withoutChannel + ' ' + data.withoutChannel.join(', ')));
+        }
+        const result = $('<div class="alert hidden imatic-slack-result">');
+        body.append(result);
+
+        const sendButton = $('<button type="button" class="btn btn-primary btn-white btn-round">').text(lang.send);
+        const modal = $('<div class="modal fade" id="imaticSlackNoteModal" tabindex="-1" role="dialog">').append(
+            $('<div class="modal-dialog" role="document">').append(
+                $('<div class="modal-content">').append(
+                    $('<div class="modal-header">').append(
+                        $('<button type="button" class="close" data-dismiss="modal">').html('&times;'),
+                        $('<h4 class="modal-title">').text(lang.title)
+                    ),
+                    body,
+                    $('<div class="modal-footer">').append(
+                        $('<button type="button" class="btn btn-default btn-white btn-round" data-dismiss="modal">').text(lang.cancel),
+                        sendButton
+                    )
+                )
+            )
+        );
+
+        function selectedIds() {
+            return list.find('input:checked').map(function () {
+                return $(this).val();
+            }).get();
+        }
+
+        function refreshSendButton() {
+            sendButton.prop('disabled', selectedIds().length === 0);
+        }
+
+        function showResult(type, lines) {
+            result.removeClass('hidden alert-success alert-danger').addClass('alert-' + type).empty();
+            lines.forEach(function (line) {
+                result.append($('<div>').text(line));
+            });
+        }
+
+        list.on('change', 'input', refreshSendButton);
+        refreshSendButton();
+
+        sendButton.on('click', function () {
+            const payload = {bugnote_id: bugnoteId, to: selectedIds()};
+            payload[config.tokenName] = data.token;
+
+            // The token is single-use, so the dialog sends once; to send
+            // again the user reopens it.
+            sendButton.prop('disabled', true);
+            list.find('input').prop('disabled', true);
+
+            $.ajax({
+                url: config.url,
+                method: 'POST',
+                dataType: 'json',
+                data: payload
+            }).done(function (response) {
+                const lines = [];
+                if (response.sent.length) {
+                    lines.push(lang.sent + ' ' + response.sent.join(', '));
+                }
+                if (response.failed.length) {
+                    lines.push(lang.failed + ' ' + response.failed.join(', '));
+                }
+                if (response.status === 'success') {
+                    showResult('success', lines);
+                    setTimeout(function () {
+                        modal.modal('hide');
+                    }, 1500);
+                } else {
+                    showResult('danger', lines.length ? lines : [lang.error]);
+                }
+            }).fail(function () {
+                showResult('danger', [lang.error]);
+            });
+        });
+
+        modal.on('hidden.bs.modal', function () {
+            modal.remove();
+        });
+
+        modal.appendTo(document.body).modal('show');
+    }
+
+
     // Show icon after username if user has channel
     const recipientElement = $("#recipient");
     if (recipientElement.length > 0) {

@@ -83,3 +83,14 @@ $s_plugin_ImaticSlack_imatic_no_assigned = 'No assigned';
 
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_button = 'Send along with Slack notification';
 $s_plugin_ImaticSlack_imatic_bug_reminder_page_message = '[%s] User %s has sent you a reminder for issue: <%s|%s>.';
+
+$s_plugin_ImaticSlack_imatic_bugnote_button = 'Slack notification';
+$s_plugin_ImaticSlack_imatic_bugnote_reminder = '[%s] %s – User %s has sent you a reminder for a note in issue: <%s|%s>.';
+$s_plugin_ImaticSlack_imatic_bugnote_dialog_title = 'Send the note as a Slack notification';
+$s_plugin_ImaticSlack_imatic_bugnote_dialog_hint = 'The selected users get the text of this note in Slack. No e-mail is sent and the issue is not changed.';
+$s_plugin_ImaticSlack_imatic_bugnote_no_candidates = 'None of the users who can see the note has a Slack channel assigned.';
+$s_plugin_ImaticSlack_imatic_bugnote_without_channel = 'No Slack channel (cannot be sent):';
+$s_plugin_ImaticSlack_imatic_bugnote_send = 'Send to Slack';
+$s_plugin_ImaticSlack_imatic_bugnote_sent = 'Sent:';
+$s_plugin_ImaticSlack_imatic_bugnote_failed = 'Could not be sent:';
+$s_plugin_ImaticSlack_imatic_bugnote_error = 'The notification could not be sent.';
