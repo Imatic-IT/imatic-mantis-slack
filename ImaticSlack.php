@@ -153,6 +153,12 @@ class ImaticSlackPlugin extends MantisPlugin
     {
         if ($_SERVER['PHP_SELF'] !== '/bug_update_page.php') return;
 
+        // The checkbox only suppresses the automatic notification to the
+        // project's channel. Without a webhook for this project notify()
+        // sends nothing, so there is nothing to skip.
+        $project = project_get_name(bug_get_field($bug_id, 'project_id'));
+        if (empty($this->get_webhook($project))) return;
+
         echo '<tr>';
         echo '<th class="category">' . plugin_lang_get('skip') . '</th>';
         echo '<td colspan="5">';
