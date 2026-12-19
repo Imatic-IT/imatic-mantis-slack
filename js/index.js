@@ -273,6 +273,19 @@ $(document).ready(function () {
     }
 
 
+    // Interface for other plugins (ImaticSubprojects lists notes of its own):
+    // the dialog above for any note the current user may notify about. The
+    // server decides who may (pages/bugnote_slack.php), the caller only asks.
+    if (settings && settings.bugnote) {
+        window.ImaticSlack = {
+            openNoteDialog: function (bugnoteId) {
+                openBugnoteDialog(parseInt(bugnoteId, 10));
+            }
+        };
+        document.dispatchEvent(new CustomEvent('imatic-slack:ready'));
+    }
+
+
     // Show icon after username if user has channel
     const recipientElement = $("#recipient");
     if (recipientElement.length > 0) {

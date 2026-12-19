@@ -55,3 +55,7 @@ U každé poznámky v detailu issue je (vedle Upravit / Smazat) tlačítko **Sla
 - Uživatelé se stejným webhookem dostanou jednu společnou zprávu. Selhání u jednoho příjemce nepřeruší odeslání ostatním; dialog vypíše, komu se odeslat nepodařilo.
 
 Obsluhuje to stránka `pages/bugnote_slack.php` (GET vrací příjemce a token, POST odesílá).
+
+Jiné pluginy s vlastním seznamem poznámek (ImaticSubprojects) otevírají tentýž dialog přes
+`window.ImaticSlack.openNoteDialog( idPoznámky )` (od 2.3.0; po načtení skriptu se na `document`
+vyvolá událost `imatic-slack:ready`). O právu a příjemcích dál rozhoduje server.
