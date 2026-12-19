@@ -59,3 +59,10 @@ Obsluhuje to stránka `pages/bugnote_slack.php` (GET vrací příjemce a token, 
 Jiné pluginy s vlastním seznamem poznámek (ImaticSubprojects) otevírají tentýž dialog přes
 `window.ImaticSlack.openNoteDialog( idPoznámky )` (od 2.3.0; po načtení skriptu se na `document`
 vyvolá událost `imatic-slack:ready`). O právu a příjemcích dál rozhoduje server.
+
+### Kde se skript pluginu načítá
+Skript, jeho data (včetně dotazu na přiřazené kanály) a styl se od 2.3.0 neposílají s každou
+stránkou, ale jen tam, kde plugin něco zobrazuje: na stránkách s detailem issue (tlačítko
+u issue, tlačítka u poznámek), na stránce „Odeslat upozornění“ a na stránce nastavení pluginu.
+Jiný plugin, který na své stránce používá `window.ImaticSlack`, si o skript řekne při
+vykreslování stránky: `plugin_get( 'ImaticSlack' )->requireAssets()` (před koncem `<body>`).

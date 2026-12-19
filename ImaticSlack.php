@@ -565,6 +565,9 @@ class ImaticSlackPlugin extends MantisPlugin
     //----------------- Imatic Changes --------------
     function bug_view_details()
     {
+        # an issue is being shown: its buttons and the reminder form need the script
+        $this->requireAssets();
+
         if (isset($_GET['id'])) {
             $issue_id = $_GET['id'];
             $issue = bug_get_row($issue_id);
@@ -611,6 +614,8 @@ class ImaticSlackPlugin extends MantisPlugin
             $allowed[$bug_id] = access_has_bug_level(config_get('bug_reminder_threshold'), $bug_id);
         }
         if (!$allowed[$bug_id]) return;
+
+        $this->requireAssets();
 
         echo '<tr class="imatic-slack-note-source hidden"><td colspan="2">'
             . '<a href="#" class="btn btn-primary btn-white btn-round btn-xs imatic-slack-note-btn" data-bugnote-id="' . (int)$bugnote_id . '">'
@@ -727,13 +732,32 @@ class ImaticSlackPlugin extends MantisPlugin
         return $result;
     }
 
+    /**
+     * Whether this page gets the plugin's script, its data and its stylesheet
+     * (see layout_body_end_hook). They are not sent with every page: only
+     * where something of the plugin is shown.
+     */
+    private $assetsRequired = false;
+
+    /**
+     * Asks for the plugin's script on the page being rendered. Called by the
+     * plugin itself when it renders something the script serves, and by
+     * other plugins that use window.ImaticSlack on a page of their own
+     * (ImaticSubprojects). Has to be called before the end of <body>.
+     */
+    public function requireAssets()
+    {
+        $this->assetsRequired = true;
+    }
+
     public function layout_body_end_hook($p_event)
     {
-
-        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://';
-        $url = $protocol . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
-
-        $file = basename(parse_url($url, PHP_URL_PATH));
+        # The reminder page (its Slack button and the recipients' marks) is
+        # served by the script as well; it is recognised by its name in case
+        # nothing of the issue view asked for the script.
+        if (!$this->assetsRequired && basename((string)$_SERVER['SCRIPT_NAME']) !== 'bug_reminder_page.php') {
+            return;
+        }
 
         $t_data = htmlspecialchars(json_encode([
             'imatic_button_reminder_settings' => plugin_config_get('imatic_button_reminder_settings'),
